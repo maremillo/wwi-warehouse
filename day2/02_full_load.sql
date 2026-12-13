@@ -9,24 +9,22 @@ WITH CityStateProvince AS (
         ON c.StateProvinceID = s.StateProvinceID
 )
 
-INSERT INTO dbo.DimCustomer (CustomerKey, CustomerID, CustomerName, Category, BuyingGroup, City, [State or Province])
-SELECT ROW_NUMBER() OVER (ORDER BY c.CustomerID) AS CustomerKey, CustomerID, CustomerName, CustomerCategoryName, BuyingGroupName, CityName, StateProvinceName
+INSERT INTO dbo.DimCustomer (CustomerID, CustomerName, Category, BuyingGroup, City, [State or Province])
+SELECT CustomerID, CustomerName, CustomerCategoryName, BuyingGroupName, CityName, StateProvinceName
 FROM WideWorldImporters.Sales.Customers AS c
 INNER JOIN WideWorldImporters.Sales.CustomerCategories AS cc
     ON c.CustomerCategoryID = cc.CustomerCategoryID
 LEFT JOIN WideWorldImporters.Sales.BuyingGroups AS g
     ON c.BuyingGroupID = g.BuyingGroupID
 INNER JOIN CityStateProvince AS cs
-    ON c.DeliveryCityID = cs.CityID
-ORDER BY CustomerKey;
+    ON c.DeliveryCityID = cs.CityID;
 
 -- DimStockItem
-INSERT INTO dbo.DimStockItem (StockItemKey, StockItemID, StockItemName, Brand, Color)
-SELECT ROW_NUMBER() OVER (ORDER BY s.StockItemID) AS StockItemKey, s.StockItemID, s.StockItemName, s.Brand, c.ColorName
+INSERT INTO dbo.DimStockItem (StockItemID, StockItemName, Brand, Color)
+SELECT s.StockItemID, s.StockItemName, s.Brand, c.ColorName
 FROM WideWorldImporters.Warehouse.StockItems AS s
 LEFT JOIN WideWorldImporters.Warehouse.Colors AS c
-    ON s.ColorID = c.ColorID
-ORDER BY StockItemKey;
+    ON s.ColorID = c.ColorID;
 
 -- DimDate
 WITH Dates AS (
@@ -55,7 +53,7 @@ WITH InvoicesAndLines AS (
     INNER JOIN WideWorldImporters.Sales.InvoiceLines AS tgt
         ON src.InvoiceID = tgt.InvoiceID
 )
-INSERT INTO dbo.FactSales (CustomerKey, StockItemKey, DateKey, InvoiceID, InvoiceLinesID, Quantity, UnitPrice, TaxRate, TaxAmount, LineProfit, ExtendedPrice)
+INSERT INTO dbo.FactSales (CustomerKey, StockItemKey, DateKey, InvoiceID, InvoiceLineID, Quantity, UnitPrice, TaxRate, TaxAmount, LineProfit, ExtendedPrice)
 SELECT dc.CustomerKey, ds.StockItemKey, dd.DateKey, src.InvoiceID, src.InvoiceLineID, src.Quantity, src.UnitPrice, src.TaxRate, src.TaxAmount, src.LineProfit, src.ExtendedPrice
 FROM InvoicesAndLines AS src
 LEFT JOIN dbo.DimCustomer as dc
@@ -66,6 +64,3 @@ LEFT JOIN dbo.DimDate as dd
     ON src.InvoiceDate = dd.[Date];
 
 -- test
-
-SELECT COUNT(*)
-FROM dbo.FactSales

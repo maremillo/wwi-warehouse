@@ -8,19 +8,19 @@ DROP TABLE IF EXISTS dbo.DimDate;
 GO
 
 CREATE TABLE dbo.DimCustomer (
-    CustomerKey int NOT NULL PRIMARY KEY,
+    CustomerKey int IDENTITY(1,1) NOT NULL PRIMARY KEY,
     CustomerID int NOT NULL,
     CustomerName nvarchar(200) NOT NULL,
     Category nvarchar(100) NOT NULL,
     BuyingGroup nvarchar(100),
-    City nvarchar(100),
-    [State or Province] nvarchar(100),
+    City nvarchar(100) NOT NULL,
+    [State or Province] nvarchar(100) NOT NULL,
     LoadedAt datetime2 NOT NULL DEFAULT SYSDATETIME()
 );
 GO
 
 CREATE TABLE dbo.DimStockItem (
-    StockItemKey int NOT NULL PRIMARY KEY,
+    StockItemKey int IDENTITY(1,1) NOT NULL PRIMARY KEY,
     StockItemID int NOT NULL,
     StockItemName nvarchar(200) NOT NULL,
     Brand nvarchar(100),
@@ -45,7 +45,7 @@ CREATE TABLE dbo.FactSales (
     StockItemKey int NOT NULL REFERENCES dbo.DimStockItem (StockItemKey),
     DateKey int NOT NULL REFERENCES dbo.DimDate (DateKey),
     InvoiceID int NOT NULL,
-    InvoiceLinesID int NOT NULL,
+    InvoiceLineID int NOT NULL,
     Quantity int NOT NULL,
     UnitPrice decimal(18,2) NOT NULL,
     TaxRate decimal(18,3) NOT NULL,
