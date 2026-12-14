@@ -1,53 +1,57 @@
 USE WWIWarehouse;
 GO
 
-CREATE OR ALTER PROCEDURE dbo.uspLoadFactSales
+CREATE OR ALTER PROCEDURE dbo.uspLoadDimCustomer
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @LastLoaded int;
-
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        SELECT @LastLoaded = ISNULL(MAX(InvoiceLineID), 0)
-        FROM dbo.FactSales;
-
-        WITH FactSalesSrc AS (
-
-            SELECT
-                dc.CustomerKey,
-                ds.StockItemKey,
-                dd.DateKey,
-                target.InvoiceID,
-                target.InvoiceLineID,
-                target.Quantity,
-                target.UnitPrice,
-                target.TaxRate,
-                target.TaxAmount,
-                target.LineProfit,
-                target.ExtendedPrice
-
-            FROM (
-                SELECT src.InvoiceID, tgt.InvoiceLineID, src.InvoiceDate, src.CustomerID, tgt.StockItemID, tgt.Quantity, tgt.UnitPrice, tgt.TaxRate, tgt.TaxAmount, tgt.LineProfit, tgt.ExtendedPrice
-                FROM WideWorldImporters.Sales.Invoices AS src
-                INNER JOIN WideWorldImporters.Sales.InvoiceLines AS tgt
-                    ON src.InvoiceID = tgt.InvoiceID
-            ) AS target
-            LEFT JOIN dbo.DimCustomer as dc
-                ON target.CustomerID = dc.CustomerID
-            LEFT JOIN dbo.DimStockItem as ds
-                ON target.StockItemID = ds.StockItemID
-            LEFT JOIN dbo.DimDate as dd
-                ON target.InvoiceDate = dd.[Date]
+        WITH DimCustomerSrc AS (
+            SELECT 
+                CustomerID,
+                CustomerName         COLLATE DATABASE_DEFAULT AS CustomerName, 
+                CustomerCategoryName COLLATE DATABASE_DEFAULT AS CustomerCategoryName, 
+                BuyingGroupName      COLLATE DATABASE_DEFAULT AS BuyingGroupName, 
+                CityName             COLLATE DATABASE_DEFAULT AS CityName, 
+                StateProvinceName    COLLATE DATABASE_DEFAULT AS StateProvinceName
+            FROM WideWorldImporters.Sales.Customers AS c
+            INNER JOIN WideWorldImporters.Sales.CustomerCategories AS cc
+                ON c.CustomerCategoryID = cc.CustomerCategoryID
+            LEFT JOIN WideWorldImporters.Sales.BuyingGroups AS g
+                ON c.BuyingGroupID = g.BuyingGroupID
+            INNER JOIN (
+                SELECT CityID, CityName, StateProvinceName
+                FROM WideWorldImporters.Application.Cities AS c
+                INNER JOIN WideWorldImporters.Application.StateProvinces AS s
+                    ON c.StateProvinceID = s.StateProvinceID
+            ) AS cs
+                ON c.DeliveryCityID = cs.CityID
         )
-      
-        INSERT INTO dbo.FactSales (CustomerKey, StockItemKey, DateKey, InvoiceID, InvoiceLineID, Quantity, UnitPrice, TaxRate, TaxAmount, LineProfit, ExtendedPrice)
-        SELECT CustomerKey, StockItemKey, DateKey, InvoiceID, InvoiceLineID, Quantity, UnitPrice, TaxRate, TaxAmount, LineProfit, ExtendedPrice
-        FROM FactSalesSrc
-        WHERE InvoiceLineID > @LastLoaded
+
+        MERGE dbo.DimCustomer AS target
+        USING DimCustomerSrc AS source
+        ON target.CustomerID = source.CustomerID
+        WHEN MATCHED AND (
+            target.CustomerName  <> source.CustomerName
+            OR target.Category      <> source.CustomerCategoryName
+            OR target.BuyingGroup IS DISTINCT FROM source.BuyingGroupName
+            OR target.City          <> source.CityName
+            OR target.[State or Province] <> source.StateProvinceName
+        ) THEN
+            UPDATE SET 
+                target.CustomerName = source.CustomerName,
+                target.Category = source.CustomerCategoryName,
+                target.BuyingGroup = source.BuyingGroupName,
+                target.City = source.CityName,
+                target.[State or Province] = source.StateProvinceName,
+                target.LoadedAt = SYSDATETIME()
+        WHEN NOT MATCHED BY TARGET THEN
+            INSERT (CustomerID, CustomerName, Category, BuyingGroup, City, [State or Province]) 
+            VALUES (source.CustomerID, source.CustomerName, source.CustomerCategoryName, source.BuyingGroupName, source.CityName, source.StateProvinceName);
 
         COMMIT TRANSACTION;
     END TRY

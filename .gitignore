@@ -1,0 +1,11 @@
+# Visual Studio local files
+.vs/
+*.user
+*.suo
+
+# SSIS build output
+bin/
+obj/
+
+# Database backups
+*.bak
